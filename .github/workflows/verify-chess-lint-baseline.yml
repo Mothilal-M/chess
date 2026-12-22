@@ -1,0 +1,49 @@
+name: Validate Chess lint fixes
+on:
+  push:
+    branches: [ci/verify-chess-lint-baseline-20261222]
+permissions:
+  contents: read
+jobs:
+  validate:
+    name: Typecheck, lint, formatting, unit tests and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 43f7ab62cf5732995028400efbe81cdb51d89a24
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run validate
+      - name: Full unit suite with coverage
+        if: "!cancelled()"
+        run: npm run test:coverage
+      - name: Verify production headers
+        if: "!cancelled()"
+        run: node scripts/check-headers.mjs
+  e2e:
+    name: Playwright (${{ matrix.project }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [desktop, tablet]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 43f7ab62cf5732995028400efbe81cdb51d89a24
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npx playwright test --project=${{ matrix.project }}
