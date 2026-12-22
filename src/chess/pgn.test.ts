@@ -48,6 +48,11 @@ describe('splitPgnGames', () => {
     expect(splitPgnGames(wrapped)).toHaveLength(1)
   })
 
+  it('ignores braces in tags and line comments when splitting games', () => {
+    const game = '[Event "An opening brace {"]\n\n1. e4 ; {\n% {\n\t% {\ne5 *'
+    expect(splitPgnGames(`${game}\n${SIMPLE}`)).toEqual([game, SIMPLE])
+  })
+
   it('accepts a game with no headers at all', () => {
     expect(splitPgnGames('1. e4 e5 2. Nf3 *')).toHaveLength(1)
   })
@@ -169,6 +174,18 @@ describe('parsePgn', () => {
     if (!parsed.ok) return
     expect(parsed.value).toHaveLength(2)
     expect(parsed.value[1]?.headers.Event).toBe('Annotated')
+  })
+
+  it('keeps header-shaped text inside a multiline comment when importing games', () => {
+    const annotated = '[Event "Annotated"]\n\n1. e4 {A note\n[Event "Quoted example"]\n} e5 *'
+    const parsed = parsePgn(`${annotated}\n${SIMPLE}`)
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    expect(parsed.value).toHaveLength(2)
+    expect(parsed.value[0]?.headers.Event).toBe('Annotated')
+    expect(parsed.value[0]?.moves[0]?.comment).toContain('[Event "Quoted example"]')
+    expect(parsed.value[1]?.headers.Event).toBe('Casual game')
   })
 
   it('fails the whole file and says which game broke', () => {

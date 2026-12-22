@@ -95,15 +95,30 @@ export function splitPgnGames(text: string): string[] {
   const games: string[] = []
   let current: string[] = []
   let seenMovetext = false
+  let inBraceComment = false
   for (const line of text.split(/\r?\n/)) {
-    const isHeader = HEADER_LINE.test(line.trim())
+    const trimmed = line.trim()
+    const isHeader = !inBraceComment && HEADER_LINE.test(trimmed)
+    const isEscapeLine = !inBraceComment && /^[ \t]*%/.test(line)
     if (isHeader && seenMovetext) {
       games.push(current.join('\n'))
       current = []
       seenMovetext = false
     }
-    if (!isHeader && line.trim() !== '' && !line.startsWith('%')) seenMovetext = true
+    if (!isHeader && trimmed !== '' && !isEscapeLine) seenMovetext = true
     current.push(line)
+
+    // A header-shaped line is still movetext while a brace comment is open.
+    if (isHeader || isEscapeLine) continue
+    for (const [delimiter] of line.matchAll(/[{};]/g)) {
+      if (inBraceComment) {
+        if (delimiter === '}') inBraceComment = false
+      } else if (delimiter === ';') {
+        break
+      } else if (delimiter === '{') {
+        inBraceComment = true
+      }
+    }
   }
   if (current.join('').trim() !== '') games.push(current.join('\n'))
   return games.filter((game) => game.trim() !== '')
