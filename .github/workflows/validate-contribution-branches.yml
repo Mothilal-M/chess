@@ -1,0 +1,33 @@
+name: Validate contribution branches
+on:
+  push:
+    branches: [ci/verify-open-source-fixes-20261222]
+permissions:
+  contents: read
+jobs:
+  validate:
+    name: ${{ matrix.fix }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - fix: chess-pgn
+            sha: 010dbe7de0a6e7705a248159f30cdc569d0fea35
+          - fix: chess-lazy
+            sha: 0b6d2df3dbcd56f07a0226b1b563fb6ccebb2ba3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run validate
+      - run: npm run test:coverage
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --project=desktop
